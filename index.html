@@ -1,0 +1,337 @@
+<!DOCTYPE html>
+<html lang="ne">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>दैनिक खर्च व्यवस्थापन</title>
+    
+    <!-- PWA Meta Tags -->
+    <meta name="theme-color" content="#1a73e8">
+    <link rel="manifest" href="manifest.json">
+    <link rel="apple-touch-icon" href="icon-192.png">
+
+    <!-- Bootstrap 5 & Icons -->
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.1/font/bootstrap-icons.css" rel="stylesheet">
+    
+    <style>
+        :root {
+            --primary-blue: #1a73e8;
+            --light-blue: #e8f0fe;
+            --dark-blue: #1557b0;
+            --bg-color: #f4f7f6;
+        }
+        body { background-color: var(--bg-color); font-family: 'Segoe UI', sans-serif; padding-bottom: 80px; }
+        .navbar-custom { background: linear-gradient(135deg, var(--primary-blue), var(--dark-blue)); box-shadow: 0 4px 6px rgba(0,0,0,0.1); }
+        .navbar-custom .navbar-brand { color: white; font-weight: 600; }
+        
+        .stat-card { border: none; border-radius: 15px; transition: transform 0.3s ease; overflow: hidden; }
+        .stat-card:hover { transform: translateY(-3px); box-shadow: 0 8px 15px rgba(26, 115, 232, 0.15); }
+        .icon-bg { width: 45px; height: 45px; border-radius: 12px; display: flex; align-items: center; justify-content: center; font-size: 1.3rem; }
+        .bg-soft-blue { background-color: var(--light-blue); color: var(--primary-blue); }
+        .bg-soft-green { background-color: #e6f4ea; color: #137333; }
+
+        .form-card, .table-card { border: none; border-radius: 15px; box-shadow: 0 4px 15px rgba(0,0,0,0.05); }
+        .form-control, .form-select { border-radius: 10px; padding: 10px 15px; border: 1px solid #ddd; transition: all 0.3s; }
+        .form-control:focus, .form-select:focus { border-color: var(--primary-blue); box-shadow: 0 0 0 3px rgba(26, 115, 232, 0.15); }
+        
+        .btn-primary-custom { background-color: var(--primary-blue); border: none; border-radius: 10px; padding: 10px 20px; font-weight: 500; transition: all 0.3s; }
+        .btn-primary-custom:hover { background-color: var(--dark-blue); transform: scale(1.02); }
+        .btn-primary-custom:disabled { background-color: #a0c4ff; cursor: not-allowed; transform: none; }
+
+        .table thead { background-color: var(--primary-blue); color: white; }
+        .table th { font-weight: 500; padding: 12px; border: none; }
+        .table td { padding: 12px; vertical-align: middle; border-color: #eee; }
+        .table tbody tr { transition: background-color 0.2s; }
+        .table tbody tr:hover { background-color: var(--light-blue); }
+        
+        .btn-delete { color: #dc3545; background: none; border: none; font-size: 1.1rem; transition: transform 0.2s; }
+        .btn-delete:hover { transform: scale(1.2); }
+        
+        .loader { display: none; text-align: center; padding: 20px; }
+        .spinner-border { width: 2rem; height: 2rem; color: var(--primary-blue); }
+
+        /* Filter Section */
+        .filter-section { background: white; border-radius: 12px; padding: 15px; box-shadow: 0 2px 8px rgba(0,0,0,0.05); }
+    </style>
+</head>
+<body>
+
+    <!-- Navbar -->
+    <nav class="navbar navbar-custom py-3 sticky-top">
+        <div class="container">
+            <span class="navbar-brand mb-0 h1"><i class="bi bi-wallet2 me-2"></i> खर्च व्यवस्थापन</span>
+        </div>
+    </nav>
+
+    <div class="container my-3">
+        <!-- Stats -->
+        <div class="row g-3 mb-3">
+            <div class="col-6">
+                <div class="card stat-card">
+                    <div class="card-body d-flex align-items-center p-3">
+                        <div class="icon-bg bg-soft-blue me-2"><i class="bi bi-calendar-check"></i></div>
+                        <div>
+                            <p class="text-muted mb-0" style="font-size: 0.75rem;">छानिएको महिनाको</p>
+                            <h6 class="mb-0 fw-bold" id="monthTotal">रू 0</h6>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            <div class="col-6">
+                <div class="card stat-card">
+                    <div class="card-body d-flex align-items-center p-3">
+                        <div class="icon-bg bg-soft-green me-2"><i class="bi bi-cash-stack"></i></div>
+                        <div>
+                            <p class="text-muted mb-0" style="font-size: 0.75rem;">जम्मा खर्च</p>
+                            <h6 class="mb-0 fw-bold" id="grandTotal">रू 0</h6>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Monthly Filter -->
+        <div class="filter-section mb-3 d-flex align-items-center">
+            <i class="bi bi-funnel-fill text-primary me-2"></i>
+            <label class="form-label mb-0 me-2 fw-medium small">महिना छान्नुहोस्:</label>
+            <input type="month" class="form-control form-control-sm" id="filterMonth" style="max-width: 180px;">
+        </div>
+
+        <!-- Entry Form -->
+        <div class="card form-card mb-3">
+            <div class="card-body p-3">
+                <h6 class="fw-bold mb-3 text-primary"><i class="bi bi-plus-circle me-1"></i> नयाँ खर्च</h6>
+                <form id="expenseForm">
+                    <div class="row g-2">
+                        <div class="col-6">
+                            <input type="date" class="form-control form-control-sm" id="expDate" required>
+                        </div>
+                        <div class="col-6">
+                            <select class="form-select form-select-sm" id="expCategory" required>
+                                <option value="खाना">खाना</option>
+                                <option value="यातायात">यातायात</option>
+                                <option value="किन्नमेल">किन्नमेल</option>
+                                <option value="बिल">बिल</option>
+                                <option value="अन्य">अन्य</option>
+                            </select>
+                        </div>
+                        <div class="col-12">
+                            <input type="text" class="form-control form-control-sm" id="expDesc" placeholder="विवरण (के खर्च भयो?)" required>
+                        </div>
+                        <div class="col-8">
+                            <input type="number" class="form-control form-control-sm" id="expAmount" placeholder="रकम (रू)" min="1" required>
+                        </div>
+                        <div class="col-4">
+                            <button type="submit" class="btn btn-primary-custom w-100 btn-sm" id="btnSubmit">
+                                <i class="bi bi-save me-1"></i> सेभ
+                            </button>
+                        </div>
+                    </div>
+                </form>
+            </div>
+        </div>
+
+        <!-- Loader -->
+        <div class="loader" id="loader">
+            <div class="spinner-border" role="status"></div>
+            <p class="text-muted small mt-2">डाटा लोड हुँदैछ...</p>
+        </div>
+
+        <!-- History Table -->
+        <div class="card table-card">
+            <div class="card-body p-3">
+                <h6 class="fw-bold mb-3 text-primary"><i class="bi bi-clock-history me-1"></i> खर्च इतिहास</h6>
+                <div class="table-responsive">
+                    <table class="table table-hover mb-0" id="expenseTable">
+                        <thead>
+                            <tr>
+                                <th>मिति</th>
+                                <th>विवरण</th>
+                                <th class="text-end">रकम</th>
+                                <th class="text-center" style="width: 50px;"></th>
+                            </tr>
+                        </thead>
+                        <tbody id="expenseTableBody"></tbody>
+                    </table>
+                </div>
+                <div id="emptyState" class="text-center py-4 d-none">
+                    <i class="bi bi-inbox fs-1 text-muted"></i>
+                    <p class="text-muted small mb-0">कुनै खर्च भेटिएन।</p>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/js/bootstrap.bundle.min.js"></script>
+    <script>
+        // ==========================================
+        // CONFIGURATION
+        // ==========================================
+        // तलको URL मा स्टेप १ बाट कपी गरेको Google Apps Script को Web App URL राख्नुहोस्
+        const SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbyag4HqQnZGLuOn5VrAfrE4hTEMTjp3K8MReTGF3TCdiLOp8uhu5klLbF4GskXbG-JUxw/exec'; 
+
+        // ==========================================
+        // STATE & INITIALIZATION
+        // ==========================================
+        let allExpenses = [];
+        
+        document.getElementById('expDate').valueAsDate = new Date();
+        // Set default filter to current month
+        const now = new Date();
+        document.getElementById('filterMonth').value = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`;
+
+        // ==========================================
+        // DATA FETCHING (Google Script)
+        // ==========================================
+        async function fetchData() {
+            document.getElementById('loader').style.display = 'block';
+            document.getElementById('expenseTable').classList.add('d-none');
+            
+            try {
+                const response = await fetch(SCRIPT_URL);
+                const data = await response.json();
+                allExpenses = data.sort((a, b) => new Date(b.date) - new Date(a.date));
+                applyFilterAndRender();
+            } catch (error) {
+                console.error('Error fetching data:', error);
+                alert('डाटा लोड गर्न समस्या भयो। कृपया इन्टरनेट र Script URL चेक गर्नुहोस्।');
+            } finally {
+                document.getElementById('loader').style.display = 'none';
+                document.getElementById('expenseTable').classList.remove('d-none');
+            }
+        }
+
+        // ==========================================
+        // FORM SUBMISSION
+        // ==========================================
+        document.getElementById('expenseForm').addEventListener('submit', async function(e) {
+            e.preventDefault();
+            const btn = document.getElementById('btnSubmit');
+            btn.disabled = true;
+            btn.innerHTML = '<span class="spinner-border spinner-border-sm"></span>';
+
+            const newExpense = {
+                id: Date.now().toString(),
+                date: document.getElementById('expDate').value,
+                category: document.getElementById('expCategory').value,
+                desc: document.getElementById('expDesc').value,
+                amount: parseFloat(document.getElementById('expAmount').value)
+            };
+
+            try {
+                await fetch(SCRIPT_URL, {
+                    method: 'POST',
+                    mode: 'no-cors', // Apps Script requires no-cors for POST sometimes, or handle CORS
+                    headers: { 'Content-Type': 'text/plain' }, // Apps script prefers text/plain for simple posts
+                    body: JSON.stringify({ action: 'add', data: newExpense })
+                });
+                
+                // Since no-cors doesn't return response, we manually add to local array and refresh
+                allExpenses.unshift(newExpense);
+                applyFilterAndRender();
+                this.reset();
+                document.getElementById('expDate').valueAsDate = new Date();
+                
+                // Visual feedback
+                btn.innerHTML = '<i class="bi bi-check-lg"></i> सेभ भयो!';
+                setTimeout(() => {
+                    btn.innerHTML = '<i class="bi bi-save me-1"></i> सेभ';
+                    btn.disabled = false;
+                }, 1500);
+
+            } catch (error) {
+                alert('खर्च सेभ गर्न समस्या भयो।');
+                btn.disabled = false;
+                btn.innerHTML = '<i class="bi bi-save me-1"></i> सेभ';
+            }
+        });
+
+        // ==========================================
+        // DELETE EXPENSE
+        // ==========================================
+        async function deleteExpense(id) {
+            if(!confirm('के तपाईं यो खर्च मेट्न चाहनुहुन्छ?')) return;
+
+            try {
+                await fetch(SCRIPT_URL, {
+                    method: 'POST',
+                    mode: 'no-cors',
+                    headers: { 'Content-Type': 'text/plain' },
+                    body: JSON.stringify({ action: 'delete', id: id })
+                });
+
+                allExpenses = allExpenses.filter(exp => exp.id !== id);
+                applyFilterAndRender();
+            } catch (error) {
+                alert('मेट्न समस्या भयो।');
+            }
+        }
+
+        // ==========================================
+        // FILTER & RENDER LOGIC
+        // ==========================================
+        document.getElementById('filterMonth').addEventListener('change', applyFilterAndRender);
+
+        function applyFilterAndRender() {
+            const selectedMonth = document.getElementById('filterMonth').value; // YYYY-MM
+            let filteredExpenses = allExpenses;
+
+            if (selectedMonth) {
+                filteredExpenses = allExpenses.filter(exp => exp.date.startsWith(selectedMonth));
+            }
+
+            renderTable(filteredExpenses);
+            updateTotals(filteredExpenses, allExpenses);
+        }
+
+        function renderTable(expenses) {
+            const tbody = document.getElementById('expenseTableBody');
+            const emptyState = document.getElementById('emptyState');
+            tbody.innerHTML = '';
+
+            if (expenses.length === 0) {
+                emptyState.classList.remove('d-none');
+                return;
+            }
+            emptyState.classList.add('d-none');
+
+            expenses.forEach(exp => {
+                const formattedDate = new Date(exp.date).toLocaleDateString('ne-NP', { day: 'numeric', month: 'short' });
+                tbody.innerHTML += `
+                    <tr>
+                        <td><small class="text-muted">${formattedDate}</small><br><span class="badge bg-light text-primary border border-primary border-opacity-25">${exp.category}</span></td>
+                        <td>${exp.desc}</td>
+                        <td class="text-end fw-bold text-nowrap">रू ${Number(exp.amount).toLocaleString()}</td>
+                        <td class="text-center">
+                            <button class="btn-delete" onclick="deleteExpense('${exp.id}')"><i class="bi bi-trash3"></i></button>
+                        </td>
+                    </tr>
+                `;
+            });
+        }
+
+        function updateTotals(filteredExpenses, allExpenses) {
+            const monthTotal = filteredExpenses.reduce((sum, exp) => sum + Number(exp.amount), 0);
+            const grandTotal = allExpenses.reduce((sum, exp) => sum + Number(exp.amount), 0);
+
+            document.getElementById('monthTotal').innerText = `रू ${monthTotal.toLocaleString()}`;
+            document.getElementById('grandTotal').innerText = `रू ${grandTotal.toLocaleString()}`;
+        }
+
+        // ==========================================
+        // PWA SERVICE WORKER REGISTRATION
+        // ==========================================
+        if ('serviceWorker' in navigator) {
+            window.addEventListener('load', () => {
+                navigator.serviceWorker.register('./sw.js')
+                    .then(reg => console.log('Service Worker Registered!'))
+                    .catch(err => console.log('Service Worker Registration Failed:', err));
+            });
+        }
+
+        // Initial Load
+        fetchData();
+    </script>
+</body>
+</html>
