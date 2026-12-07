@@ -126,7 +126,7 @@
                         <div class="icon-box bg-soft-blue me-3"><i class="bi bi-calendar-check"></i></div>
                         <div>
                             <p class="stat-label">This Month</p>
-                            <h4 class="stat-value" id="monthTotal">₹ 0</h4>
+                            <h4 class="stat-value" id="monthTotal">Rs 0</h4>
                         </div>
                     </div>
                 </div>
@@ -137,7 +137,7 @@
                         <div class="icon-box bg-soft-green me-3"><i class="bi bi-cash-stack"></i></div>
                         <div>
                             <p class="stat-label">Total Expense</p>
-                            <h4 class="stat-value" id="grandTotal">₹ 0</h4>
+                            <h4 class="stat-value" id="grandTotal">Rs 0</h4>
                         </div>
                     </div>
                 </div>
@@ -180,7 +180,7 @@
                     </div>
                     <div class="row g-2">
                         <div class="col-7">
-                            <label class="form-label small fw-medium text-muted mb-1">Amount (₹)</label>
+                            <label class="form-label small fw-medium text-muted mb-1">Amount (Rs)</label>
                             <input type="number" class="form-control" id="expAmount" placeholder="0" min="1" required>
                         </div>
                         <div class="col-5 d-flex align-items-end">
@@ -223,7 +223,6 @@
         // ==========================================
         // FIREBASE CONFIGURATION
         // ==========================================
-        // तलको ठाउँमा आफ्नो Firebase Project को config राख्नुहोस्
         const firebaseConfig = {
   apiKey: "AIzaSyAPTfnWzzT8Taai-K8ZtE9cSpWzKdFFn_g",
   authDomain: "expenses-765f6.firebaseapp.com",
@@ -234,7 +233,6 @@
   measurementId: "G-XJHC3WJ5CR"
 };
 
-        // Initialize Firebase
         const app = initializeApp(firebaseConfig);
         const db = getFirestore(app);
         const expensesCollection = collection(db, "expenses");
@@ -293,7 +291,6 @@
             document.getElementById('loader').classList.remove('d-none');
             document.getElementById('emptyState').classList.add('d-none');
 
-            // Real-time listener: automatically updates when data changes in Firestore
             const q = query(expensesCollection, orderBy("date", "desc"));
             
             onSnapshot(q, (snapshot) => {
@@ -327,12 +324,10 @@
 
             try {
                 if (editingId) {
-                    // Update existing document
                     await updateDoc(doc(db, "expenses", editingId), expenseData);
                     showToast('Expense updated successfully!', 'success');
                     cancelEdit();
                 } else {
-                    // Add new document
                     await addDoc(expensesCollection, expenseData);
                     showToast('Expense saved successfully!', 'success');
                     this.reset();
@@ -352,7 +347,7 @@
         });
 
         // ==========================================
-        // EDIT & DELETE
+        // EDIT & DELETE (Exposed to window for inline onclick)
         // ==========================================
         window.editExpense = function(id) {
             const exp = allExpenses.find(e => e.id === id);
@@ -439,7 +434,7 @@
                             <span class="expense-category">${exp.category}</span>
                         </div>
                     </div>
-                    <div class="expense-amount">₹ ${Number(exp.amount).toLocaleString()}</div>
+                    <div class="expense-amount">Rs ${Number(exp.amount).toLocaleString()}</div>
                     <div class="action-buttons">
                         <button class="btn-edit-item" onclick="editExpense('${exp.id}')" title="Edit"><i class="bi bi-pencil-square"></i></button>
                         <button class="btn-delete-item" onclick="deleteExpense('${exp.id}')" title="Delete"><i class="bi bi-trash3"></i></button>
@@ -452,8 +447,8 @@
         function updateTotals(filteredExpenses, allExpenses) {
             const monthTotal = filteredExpenses.reduce((sum, exp) => sum + Number(exp.amount), 0);
             const grandTotal = allExpenses.reduce((sum, exp) => sum + Number(exp.amount), 0);
-            document.getElementById('monthTotal').innerText = `₹ ${monthTotal.toLocaleString()}`;
-            document.getElementById('grandTotal').innerText = `₹ ${grandTotal.toLocaleString()}`;
+            document.getElementById('monthTotal').innerText = `Rs ${monthTotal.toLocaleString()}`;
+            document.getElementById('grandTotal').innerText = `Rs ${grandTotal.toLocaleString()}`;
         }
 
         // PWA Service Worker
