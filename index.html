@@ -14,14 +14,9 @@
     
     <style>
         :root {
-            --primary-blue: #1a73e8;
-            --light-blue: #e8f0fe;
-            --dark-blue: #1557b0;
-            --bg-color: #f0f4f8;
-            --card-bg: #ffffff;
-            --text-primary: #1f2937;
-            --text-secondary: #6b7280;
-            --border-color: #e5e7eb;
+            --primary-blue: #1a73e8; --light-blue: #e8f0fe; --dark-blue: #1557b0;
+            --bg-color: #f0f4f8; --card-bg: #ffffff; --text-primary: #1f2937;
+            --text-secondary: #6b7280; --border-color: #e5e7eb;
         }
         * { box-sizing: border-box; }
         body { background-color: var(--bg-color); font-family: 'Segoe UI', system-ui, sans-serif; padding-bottom: 40px; color: var(--text-primary); }
@@ -62,7 +57,6 @@
         .btn-save:hover { background: var(--dark-blue); transform: translateY(-1px); box-shadow: 0 4px 12px rgba(26, 115, 232, 0.3); }
         .btn-save:disabled { background: #93c5fd; cursor: not-allowed; transform: none; box-shadow: none; }
 
-        /* Edit mode highlight for form */
         .add-section-card.editing-mode { border: 2px solid #f59e0b; }
         .add-section-card.editing-mode .add-section-header h6 { color: #d97706; }
 
@@ -105,7 +99,6 @@
         .custom-toast { background: white; border-radius: 12px; padding: 12px 16px; box-shadow: 0 4px 20px rgba(0,0,0,0.15); display: flex; align-items: center; gap: 10px; margin-bottom: 10px; animation: slideIn 0.3s ease; border-left: 4px solid var(--primary-blue); }
         .custom-toast.success { border-left-color: #16a34a; }
         .custom-toast.error { border-left-color: #dc2626; }
-        .custom-toast.warning { border-left-color: #f59e0b; }
         @keyframes slideIn { from { opacity: 0; transform: translateX(100px); } to { opacity: 1; transform: translateX(0); } }
 
         @media (max-width: 576px) {
@@ -157,7 +150,6 @@
             <input type="month" class="form-control" id="filterMonth" style="max-width: 180px;">
         </div>
 
-        <!-- Collapsible Add/Edit Section -->
         <div class="add-section-card mb-3" id="addSectionCard">
             <div class="add-section-header" id="addSectionToggle">
                 <h6 id="formTitle"><i class="bi bi-plus-circle"></i> Add New Expense</h6>
@@ -203,7 +195,7 @@
 
         <div class="loader d-none" id="loader">
             <div class="spinner-border" role="status"></div>
-            <p class="text-muted small mt-2 mb-0">Loading data...</p>
+            <p class="text-muted small mt-2 mb-0">Loading data from Firebase...</p>
         </div>
 
         <div class="history-card">
@@ -220,10 +212,36 @@
         </div>
     </div>
 
-    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/js/bootstrap.bundle.min.js"></script>
-    <script>
-        const SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbyag4HqQnZGLuOn5VrAfrE4hTEMTjp3K8MReTGF3TCdiLOp8uhu5klLbF4GskXbG-JUxw/exec';
+    <!-- Firebase SDK (Modular v10) -->
+    <script type="module">
+        import { initializeApp } from "https://www.gstatic.com/firebasejs/10.7.1/firebase-app.js";
+        import { 
+            getFirestore, collection, addDoc, updateDoc, deleteDoc, doc, 
+            onSnapshot, query, orderBy 
+        } from "https://www.gstatic.com/firebasejs/10.7.1/firebase-firestore.js";
 
+        // ==========================================
+        // FIREBASE CONFIGURATION
+        // ==========================================
+        // तलको ठाउँमा आफ्नो Firebase Project को config राख्नुहोस्
+        const firebaseConfig = {
+  apiKey: "AIzaSyAPTfnWzzT8Taai-K8ZtE9cSpWzKdFFn_g",
+  authDomain: "expenses-765f6.firebaseapp.com",
+  projectId: "expenses-765f6",
+  storageBucket: "expenses-765f6.firebasestorage.app",
+  messagingSenderId: "940434816599",
+  appId: "1:940434816599:web:339fd72fd5c09889f76d12",
+  measurementId: "G-XJHC3WJ5CR"
+};
+
+        // Initialize Firebase
+        const app = initializeApp(firebaseConfig);
+        const db = getFirestore(app);
+        const expensesCollection = collection(db, "expenses");
+
+        // ==========================================
+        // UI & STATE LOGIC
+        // ==========================================
         const categoryConfig = {
             'Food': { icon: 'bi-cup-hot', class: 'icon-food' },
             'Transport': { icon: 'bi-bus-front', class: 'icon-transport' },
@@ -234,7 +252,7 @@
         };
 
         let allExpenses = [];
-        let editingId = null; // Track if we are editing
+        let editingId = null;
 
         document.getElementById('expDate').valueAsDate = new Date();
         const now = new Date();
@@ -247,7 +265,6 @@
         const formTitle = document.getElementById('formTitle');
 
         addSectionToggle.addEventListener('click', function() {
-            // If closing while editing, cancel edit
             if (addSectionBody.classList.contains('show') && editingId) {
                 cancelEdit();
             } else {
@@ -260,7 +277,7 @@
             const container = document.getElementById('toastContainer');
             const toast = document.createElement('div');
             toast.className = `custom-toast ${type}`;
-            const icon = type === 'success' ? 'bi-check-circle-fill text-success' : type === 'warning' ? 'bi-exclamation-triangle-fill text-warning' : 'bi-exclamation-circle-fill text-danger';
+            const icon = type === 'success' ? 'bi-check-circle-fill text-success' : 'bi-exclamation-circle-fill text-danger';
             toast.innerHTML = `<i class="bi ${icon}"></i><span class="small fw-medium">${message}</span>`;
             container.appendChild(toast);
             setTimeout(() => {
@@ -269,55 +286,94 @@
             }, 2500);
         }
 
-        async function fetchData() {
+        // ==========================================
+        // FIREBASE REAL-TIME LISTENER
+        // ==========================================
+        function initFirebaseListener() {
             document.getElementById('loader').classList.remove('d-none');
             document.getElementById('emptyState').classList.add('d-none');
-            try {
-                const response = await fetch(SCRIPT_URL);
-                const data = await response.json();
-                allExpenses = data.sort((a, b) => new Date(b.date) - new Date(a.date));
+
+            // Real-time listener: automatically updates when data changes in Firestore
+            const q = query(expensesCollection, orderBy("date", "desc"));
+            
+            onSnapshot(q, (snapshot) => {
+                allExpenses = snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() }));
                 applyFilterAndRender();
-            } catch (error) {
-                console.error('Error fetching data:', error);
-                showToast('Failed to load data.', 'error');
+                document.getElementById('loader').classList.add('d-none');
+            }, (error) => {
+                console.error("Firestore Error:", error);
+                showToast('Failed to load data from Firebase.', 'error');
+                document.getElementById('loader').classList.add('d-none');
                 document.getElementById('expenseListContainer').classList.add('d-none');
                 document.getElementById('emptyState').classList.remove('d-none');
-            } finally {
-                document.getElementById('loader').classList.add('d-none');
-            }
+            });
         }
 
-        // EDIT FUNCTION
-        function editExpense(id) {
+        // ==========================================
+        // FORM SUBMIT (ADD / UPDATE)
+        // ==========================================
+        document.getElementById('expenseForm').addEventListener('submit', async function(e) {
+            e.preventDefault();
+            const btn = document.getElementById('btnSubmit');
+            btn.disabled = true;
+            btn.innerHTML = '<span class="spinner-border spinner-border-sm"></span> Processing...';
+
+            const expenseData = {
+                date: document.getElementById('expDate').value,
+                category: document.getElementById('expCategory').value,
+                desc: document.getElementById('expDesc').value,
+                amount: parseFloat(document.getElementById('expAmount').value)
+            };
+
+            try {
+                if (editingId) {
+                    // Update existing document
+                    await updateDoc(doc(db, "expenses", editingId), expenseData);
+                    showToast('Expense updated successfully!', 'success');
+                    cancelEdit();
+                } else {
+                    // Add new document
+                    await addDoc(expensesCollection, expenseData);
+                    showToast('Expense saved successfully!', 'success');
+                    this.reset();
+                    document.getElementById('expDate').valueAsDate = new Date();
+                    setTimeout(() => {
+                        addSectionBody.classList.remove('show');
+                        addToggleBtn.classList.remove('active');
+                    }, 500);
+                }
+            } catch (error) {
+                console.error("Error saving data:", error);
+                showToast('Failed to save expense.', 'error');
+            } finally {
+                btn.disabled = false;
+                btn.innerHTML = editingId ? '<i class="bi bi-check-lg me-1"></i> Update' : '<i class="bi bi-save me-1"></i> Save';
+            }
+        });
+
+        // ==========================================
+        // EDIT & DELETE
+        // ==========================================
+        window.editExpense = function(id) {
             const exp = allExpenses.find(e => e.id === id);
             if (!exp) return;
 
-            // Populate form
             document.getElementById('expDate').value = exp.date;
             document.getElementById('expCategory').value = exp.category;
             document.getElementById('expDesc').value = exp.desc;
             document.getElementById('expAmount').value = exp.amount;
 
-            // Set editing state
             editingId = id;
-            const btn = document.getElementById('btnSubmit');
-            btn.innerHTML = '<i class="bi bi-check-lg me-1"></i> Update';
-            
-            // Change UI to indicate editing mode
+            document.getElementById('btnSubmit').innerHTML = '<i class="bi bi-check-lg me-1"></i> Update';
             formTitle.innerHTML = '<i class="bi bi-pencil-square"></i> Edit Expense';
             addSectionCard.classList.add('editing-mode');
 
-            // Open form if closed
             if (!addSectionBody.classList.contains('show')) {
                 addSectionBody.classList.add('show');
                 addToggleBtn.classList.add('active');
             }
-
-            // Scroll to form smoothly
-            setTimeout(() => {
-                addSectionCard.scrollIntoView({ behavior: 'smooth', block: 'center' });
-            }, 100);
-        }
+            setTimeout(() => addSectionCard.scrollIntoView({ behavior: 'smooth', block: 'center' }), 100);
+        };
 
         function cancelEdit() {
             editingId = null;
@@ -328,75 +384,20 @@
             document.getElementById('expDate').valueAsDate = new Date();
         }
 
-        document.getElementById('expenseForm').addEventListener('submit', async function(e) {
-            e.preventDefault();
-            const btn = document.getElementById('btnSubmit');
-            btn.disabled = true;
-            btn.innerHTML = '<span class="spinner-border spinner-border-sm"></span> Processing...';
-
-            const newExpense = {
-                id: editingId || Date.now().toString(), // Keep old ID if editing
-                date: document.getElementById('expDate').value,
-                category: document.getElementById('expCategory').value,
-                desc: document.getElementById('expDesc').value,
-                amount: parseFloat(document.getElementById('expAmount').value)
-            };
-
-            const action = editingId ? 'update' : 'add';
-
-            try {
-                await fetch(SCRIPT_URL, {
-                    method: 'POST',
-                    mode: 'no-cors',
-                    headers: { 'Content-Type': 'text/plain' },
-                    body: JSON.stringify({ action: action, data: newExpense })
-                });
-                
-                if (editingId) {
-                    // Update local array
-                    const index = allExpenses.findIndex(e => e.id === editingId);
-                    if (index !== -1) allExpenses[index] = newExpense;
-                    showToast('Expense updated successfully!', 'success');
-                    cancelEdit();
-                } else {
-                    allExpenses.unshift(newExpense);
-                    showToast('Expense saved successfully!', 'success');
-                    this.reset();
-                    document.getElementById('expDate').valueAsDate = new Date();
-                    setTimeout(() => {
-                        addSectionBody.classList.remove('show');
-                        addToggleBtn.classList.remove('active');
-                    }, 500);
-                }
-
-                // Re-sort and render
-                allExpenses.sort((a, b) => new Date(b.date) - new Date(a.date));
-                applyFilterAndRender();
-
-            } catch (error) {
-                showToast('Failed to save expense.', 'error');
-            } finally {
-                btn.disabled = false;
-                if (!editingId) btn.innerHTML = '<i class="bi bi-save me-1"></i> Save';
-                else btn.innerHTML = '<i class="bi bi-check-lg me-1"></i> Update';
-            }
-        });
-
-        async function deleteExpense(id) {
+        window.deleteExpense = async function(id) {
             if(!confirm('Are you sure you want to delete this expense?')) return;
             try {
-                await fetch(SCRIPT_URL, {
-                    method: 'POST', mode: 'no-cors', headers: { 'Content-Type': 'text/plain' },
-                    body: JSON.stringify({ action: 'delete', id: id })
-                });
-                allExpenses = allExpenses.filter(exp => exp.id !== id);
-                applyFilterAndRender();
+                await deleteDoc(doc(db, "expenses", id));
                 showToast('Expense deleted.', 'success');
             } catch (error) {
+                console.error("Error deleting:", error);
                 showToast('Failed to delete expense.', 'error');
             }
-        }
+        };
 
+        // ==========================================
+        // FILTER & RENDER
+        // ==========================================
         document.getElementById('filterMonth').addEventListener('change', applyFilterAndRender);
 
         function applyFilterAndRender() {
@@ -455,6 +456,7 @@
             document.getElementById('grandTotal').innerText = `₹ ${grandTotal.toLocaleString()}`;
         }
 
+        // PWA Service Worker
         if ('serviceWorker' in navigator) {
             window.addEventListener('load', () => {
                 navigator.serviceWorker.register('./sw.js')
@@ -463,7 +465,8 @@
             });
         }
 
-        fetchData();
+        // Start App
+        initFirebaseListener();
     </script>
 </body>
 </html>
