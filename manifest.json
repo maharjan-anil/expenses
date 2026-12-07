@@ -1,9 +1,9 @@
 {
-  "name": "दैनिक खर्च व्यवस्थापन",
-  "short_name": "खर्च",
+  "name": "Expense Manager",
+  "short_name": "Expenses",
   "start_url": "./index.html",
   "display": "standalone",
-  "background_color": "#f4f7f6",
+  "background_color": "#f0f4f8",
   "theme_color": "#1a73e8",
   "orientation": "portrait",
   "icons": [
